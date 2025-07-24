@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MINI Keyboard WebHID Configurator</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            background: #f5f5f5;
+        }
+        #app {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            position: relative;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .key-selector {
+            margin: 20px 0;
+        }
+        .key-buttons {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .key-button {
+            padding: 20px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            background: #f8f9fa;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+            font-weight: bold;
+        }
+        .key-button:hover {
+            background: #e9ecef;
+            border-color: #007bff;
+        }
+        .key-button.selected {
+            background: #007bff;
+            color: white;
+            border-color: #0056b3;
+        }
+        .config-form {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .config-form h3 {
+            margin-top: 0;
+            color: #495057;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #495057;
+        }
+        .key-input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ced4da;
+            border-radius: 4px;
+            font-size: 16px;
+            background: white;
+            color: #495057;
+            text-align: center;
+            cursor: pointer;
+        }
+        .key-input:focus {
+            outline: none;
+            border-color: #007bff;
+            background: #e7f1ff;
+        }
+        .key-input.recording {
+            border-color: #dc3545;
+            background: #ffe0e0;
+        }
+        .keystroke-display {
+            margin-top: 10px;
+            padding: 10px;
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            min-height: 50px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            align-items: center;
+        }
+        .key-badge {
+            display: inline-block;
+            padding: 5px 10px;
+            background: #007bff;
+            color: white;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .key-badge.modifier {
+            background: #6c757d;
+        }
+        .type-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .type-button {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #dee2e6;
+            background: white;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .type-button.active {
+            background: #007bff;
+            color: white;
+            border-color: #0056b3;
+        }
+        select, button {
+            padding: 10px 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        select {
+            width: 100%;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-weight: bold;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .connect-btn {
+            background: #28a745;
+            font-size: 16px;
+            padding: 12px 24px;
+        }
+        .connect-btn:hover {
+            background: #218838;
+        }
+        .apply-btn {
+            background: #dc3545;
+            width: 100%;
+            padding: 12px;
+            font-size: 16px;
+        }
+        .apply-btn:hover {
+            background: #c82333;
+        }
+        .log {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 10px;
+            margin-top: 20px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .log-entry {
+            margin-bottom: 2px;
+        }
+        .log-entry.error {
+            color: #dc3545;
+        }
+        .log-entry.success {
+            color: #28a745;
+        }
+        .help-text {
+            font-size: 14px;
+            color: #6c757d;
+            margin-top: 5px;
+        }
+        .warning-text {
+            font-size: 14px;
+            color: #dc3545;
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            border-radius: 4px;
+        }
+        .clear-btn {
+            background: #6c757d;
+            padding: 8px 16px;
+            font-size: 14px;
+            margin-left: 10px;
+        }
+        .clear-btn:hover {
+            background: #5a6268;
+        }
+        .led-section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+        }
+        .led-section h3 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            color: #6c757d;
+            font-size: 16px;
+        }
+        .led-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        .led-button {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #ced4da;
+            background: white;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+            font-weight: 600;
+            color: #495057;
+            font-size: 14px;
+        }
+        .led-button:hover {
+            background: #e9ecef;
+            border-color: #007bff;
+            color: #212529;
+        }
+        .language-switcher {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 5px;
+        }
+        .language-switcher button {
+            padding: 5px 10px;
+            font-size: 12px;
+            background: white;
+            border: 1px solid #ced4da;
+            font-weight: 500;
+            color: #495057;
+        }
+        .language-switcher button.active {
+            background: #007bff;
+            color: white;
+            border-color: #0056b3;
+        }
+        .language-switcher button:hover {
+            background: #e9ecef;
+            border-color: #007bff;
+            color: #212529;
+        }
+        .language-switcher button.active:hover {
+            background: #0056b3;
+        }
+    </style>
+    <script type="importmap">
+    {
+        "imports": {
+            "vue": "https://unpkg.com/vue@3/dist/vue.esm-browser.js",
+            "vue-i18n": "https://unpkg.com/vue-i18n@9/dist/vue-i18n.esm-browser.js"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div id="app">
+        <div class="container">
+            <div class="language-switcher">
+                <button @click="changeLanguage('ja')" :class="{ active: $i18n.locale === 'ja' }">日本語</button>
+                <button @click="changeLanguage('en')" :class="{ active: $i18n.locale === 'en' }">English</button>
+            </div>
+            <h1>{{ $t('app.title') }}</h1>
+            
+            <div class="status" :class="isConnected ? 'connected' : 'disconnected'">
+                {{ statusText }}
+            </div>
+            
+            <button class="connect-btn" @click="toggleConnection" :disabled="!hasWebHID">
+                {{ isConnected ? $t('buttons.disconnect') : $t('buttons.connect') }}
+            </button>
+            
+            <div v-if="isConnected">
+                <div class="key-selector">
+                    <h2>{{ $t('keys.selectKey') }}</h2>
+                    <!-- レイヤー選択は非表示
+                    <div class="form-group">
+                        <label>レイヤー:</label>
+                        <select v-model="selectedLayer">
+                            <option :value="1">Layer 1</option>
+                            <option :value="2">Layer 2</option>
+                            <option :value="3">Layer 3</option>
+                        </select>
+                    </div>
+                    -->
+                    <div class="key-buttons">
+                        <div v-for="key in keyDefinitions" :key="key.num"
+                             class="key-button" :class="{ selected: selectedKey === key.num }"
+                             @click="selectKey(key.num)">
+                            {{ getKeyName(key.num) }}
+                        </div>
+                    </div>
+                </div>
+                
+                <div v-if="selectedKey" class="config-form">
+                    <h3>{{ $t('keys.keyConfig', { keyName: getKeyName(selectedKey) }) }}</h3>
+                    
+                    <div class="type-selector">
+                        <div class="type-button" :class="{ active: configType === 'key' }"
+                             @click="configType = 'key'">
+                            {{ $t('keyTypes.key') }}
+                        </div>
+                        <div class="type-button" :class="{ active: configType === 'media' }"
+                             @click="configType = 'media'">
+                            {{ $t('keyTypes.media') }}
+                        </div>
+                        <div class="type-button" :class="{ active: configType === 'mouse' }"
+                             @click="configType = 'mouse'">
+                            {{ $t('keyTypes.mouse') }}
+                        </div>
+                    </div>
+                    
+                    <!-- キー入力設定 -->
+                    <div v-if="configType === 'key'">
+                        <div class="form-group">
+                            <label>{{ $t('keyInput.label') }}</label>
+                            <input type="text" class="key-input" :class="{ recording: isRecording }"
+                                   :value="isRecording ? $t('buttons.recording') : $t('buttons.record')"
+                                   @click="toggleRecording"
+                                   @keydown="recordKey"
+                                   @blur="stopRecording"
+                                   readonly>
+                            <div class="help-text">
+                                {{ $t('keyInput.help') }}
+                            </div>
+                        </div>
+                        <div class="keystroke-display">
+                            <template v-if="recordedKeys.length === 0">
+                                <span style="color: #6c757d;">{{ $t('keyInput.notRecorded') }}</span>
+                            </template>
+                            <template v-else>
+                                <div v-for="(key, index) in recordedKeys" :key="index">
+                                    <span v-if="key.modifiers.length > 0" class="key-badge modifier">
+                                        {{ key.modifiers.join('+') }}
+                                    </span>
+                                    <span v-if="key.modifiers.length > 0 && key.key"> + </span>
+                                    <span v-if="key.key" class="key-badge">{{ key.key }}</span>
+                                    <span v-if="index < recordedKeys.length - 1" style="margin: 0 5px;">→</span>
+                                </div>
+                            </template>
+                        </div>
+                        <button class="clear-btn" @click="clearRecordedKeys">{{ $t('buttons.clear') }}</button>
+                        <div v-if="hasModifierWarning" class="warning-text">
+                            ⚠️ {{ $t('keyInput.modifierWarning') }}
+                        </div>
+                    </div>
+                    
+                    <!-- メディアキー設定 -->
+                    <div v-if="configType === 'media'">
+                        <div class="form-group">
+                            <label>{{ $t('keyTypes.media') }}:</label>
+                            <select v-model="selectedMedia">
+                                <option value="">{{ $t('media.select') }}</option>
+                                <option v-for="(codes, name) in MEDIA_CODES" :key="name" :value="name">
+                                    {{ name }}
+                                </option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <!-- マウス設定 -->
+                    <div v-if="configType === 'mouse'">
+                        <div class="form-group">
+                            <label>{{ $t('keyTypes.mouse') }}:</label>
+                            <select v-model="selectedMouse">
+                                <option value="left">{{ $t('mouse.left') }}</option>
+                                <option value="right">{{ $t('mouse.right') }}</option>
+                                <option value="middle">{{ $t('mouse.middle') }}</option>
+                                <option value="wheel-up">{{ $t('mouse.wheelUp') }}</option>
+                                <option value="wheel-down">{{ $t('mouse.wheelDown') }}</option>
+                            </select>
+                        </div>
+                        <div class="form-group" v-if="!selectedMouse.includes('wheel')">
+                            <label>{{ $t('mouse.modifierKeys') }}:</label>
+                            <div style="display: flex; gap: 15px;">
+                                <label>
+                                    <input type="checkbox" v-model="mouseModifiers.ctrl"> Ctrl
+                                </label>
+                                <label>
+                                    <input type="checkbox" v-model="mouseModifiers.shift"> Shift
+                                </label>
+                                <label>
+                                    <input type="checkbox" v-model="mouseModifiers.alt"> Alt
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button class="apply-btn" @click="applyConfig">
+                        {{ $t('buttons.apply') }}
+                    </button>
+                </div>
+                
+                <div class="led-section">
+                    <h3>{{ $t('led.title') }}</h3>
+                    <div class="led-buttons">
+                        <button class="led-button" @click="setLED(0)">
+                            {{ $t('led.off') }}
+                        </button>
+                        <button class="led-button" @click="setLED(1)">
+                            {{ $t('led.pattern1') }}
+                        </button>
+                        <button class="led-button" @click="setLED(2)">
+                            {{ $t('led.pattern2') }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="log">
+                <div v-for="(entry, index) in logEntries" :key="index" 
+                     class="log-entry" :class="entry.type">
+                    [{{ entry.timestamp }}] {{ entry.message }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { createApp } from 'vue';
+        import { createI18n } from 'vue-i18n';
+        import { KeyConfigurator, KEY_CODES, MEDIA_CODES, MOUSE_BUTTONS, MOUSE_WHEEL } from './KeyConfigurator.js';
+
+        // 翻訳メッセージ定義
+        const messages = {
+            en: {
+                app: {
+                    title: 'MINI Keyboard WebHID Configurator'
+                },
+                status: {
+                    connected: 'Connected (ReportID: {reportId})',
+                    disconnected: 'Disconnected',
+                    notSupported: 'WebHID API not supported'
+                },
+                buttons: {
+                    connect: 'Connect Device',
+                    disconnect: 'Disconnect Device',
+                    apply: 'Write Configuration',
+                    clear: 'Clear',
+                    record: 'Click to record keys',
+                    recording: 'Recording... (Click to stop)'
+                },
+                keys: {
+                    selectKey: 'Select a key to configure',
+                    keyConfig: '{keyName} Configuration',
+                    button: 'Button {num}',
+                    knobLeft: 'Knob Left',
+                    knobPress: 'Knob Press', 
+                    knobRight: 'Knob Right'
+                },
+                keyTypes: {
+                    key: 'Key Input',
+                    media: 'Media Key',
+                    mouse: 'Mouse'
+                },
+                media: {
+                    select: '-- Select --'
+                },
+                mouse: {
+                    left: 'Left Click',
+                    right: 'Right Click',
+                    middle: 'Middle Click',
+                    wheelUp: 'Wheel Up',
+                    wheelDown: 'Wheel Down',
+                    modifierKeys: 'Modifier Keys'
+                },
+                keyInput: {
+                    label: 'Key Input (Click to record):',
+                    help: 'Click to start recording and press the key or key combination you want to register. Pressing multiple keys in sequence will record them as a macro.',
+                    notRecorded: 'No keys recorded yet',
+                    maxKeysWarning: 'Maximum {max} keystrokes can be registered',
+                    maxKeysReached: 'Maximum ({max}) keystrokes recorded',
+                    modifierWarning: 'Note: On this device, modifier keys (Ctrl/Shift/Alt/Win) in the 2nd and subsequent keystrokes are ignored. Only the first keystroke\'s modifiers are effective.'
+                },
+                led: {
+                    title: 'LED Settings',
+                    off: 'Off',
+                    pattern1: 'Pattern 1',
+                    pattern2: 'Pattern 2'
+                },
+                log: {
+                    noWebHID: 'WebHID API not supported. Please use Chrome or Edge.',
+                    disconnected: 'Disconnected from device',
+                    connected: 'Connected to device: {deviceName}',
+                    connectionSuccess: 'Successfully connected with ReportID {reportId}',
+                    connectionError: 'Connection error: {error}',
+                    keyUpdated: '{keyName} configuration written',
+                    ledChanged: 'LED setting changed to {mode}',
+                    ledError: 'LED setting error: {error}',
+                    configError: 'Configuration error: {error}',
+                    recordKey: 'Please record a key',
+                    selectMediaKey: 'Please select a media key'
+                },
+                error: {
+                    noDeviceSelected: 'No device selected',
+                    allReportIdsFailed: 'Failed to connect with all ReportIDs',
+                    deviceNotConnected: 'Device not connected',
+                    invalidKeystrokeCount: 'Keystrokes must be between 1-6',
+                    invalidLedMode: 'Invalid LED mode (0-2)'
+                }
+            },
+            ja: {
+                app: {
+                    title: 'MINI Keyboard WebHID Configurator'
+                },
+                status: {
+                    connected: '接続済み (ReportID: {reportId})',
+                    disconnected: '未接続',
+                    notSupported: 'WebHID APIがサポートされていません'
+                },
+                buttons: {
+                    connect: 'デバイスに接続',
+                    disconnect: 'デバイスを切断',
+                    apply: 'この設定を書き込む',
+                    clear: 'クリア',
+                    record: 'クリックしてキーを記録',
+                    recording: '記録中... (クリックで停止)'
+                },
+                keys: {
+                    selectKey: '設定するキーを選択',
+                    keyConfig: '{keyName} の設定',
+                    button: 'ボタン {num}',
+                    knobLeft: 'ノブ 左回転',
+                    knobPress: 'ノブ 押下',
+                    knobRight: 'ノブ 右回転'
+                },
+                keyTypes: {
+                    key: 'キー入力',
+                    media: 'メディアキー',
+                    mouse: 'マウス'
+                },
+                media: {
+                    select: '-- 選択してください --'
+                },
+                mouse: {
+                    left: '左クリック',
+                    right: '右クリック', 
+                    middle: '中クリック',
+                    wheelUp: 'ホイール上',
+                    wheelDown: 'ホイール下',
+                    modifierKeys: '修飾キー'
+                },
+                keyInput: {
+                    label: 'キー入力（クリックして記録）:',
+                    help: 'クリックして記録を開始し、登録したいキーまたはキーの組み合わせを押してください。複数のキーを順番に押すとマクロとして記録されます。',
+                    notRecorded: 'まだキーが記録されていません',
+                    maxKeysWarning: '最大{max}個のキーストロークまでしか登録できません',
+                    maxKeysReached: '最大数（{max}個）のキーストロークを記録しました',
+                    modifierWarning: '注意: このデバイスでは、2個目以降のキーストロークの修飾キー（Ctrl/Shift/Alt/Win）は無視されます。最初のキーストロークでのみ修飾キーが有効です。'
+                },
+                led: {
+                    title: 'LED設定',
+                    off: 'Off',
+                    pattern1: 'Pattern 1',
+                    pattern2: 'Pattern 2'
+                },
+                log: {
+                    noWebHID: 'WebHID APIがサポートされていません。ChromeまたはEdgeを使用してください。',
+                    disconnected: 'デバイスから切断しました',
+                    connected: 'デバイスに接続しました: {deviceName}',
+                    connectionSuccess: 'ReportID {reportId} で接続成功',
+                    connectionError: '接続エラー: {error}',
+                    keyUpdated: '{keyName} の設定を書き込みました',
+                    ledChanged: 'LED設定を {mode} に変更しました',
+                    ledError: 'LED設定エラー: {error}',
+                    configError: '設定エラー: {error}',
+                    recordKey: 'キーを記録してください',
+                    selectMediaKey: 'メディアキーを選択してください'
+                },
+                error: {
+                    noDeviceSelected: 'デバイスが選択されませんでした',
+                    allReportIdsFailed: 'すべてのReportIDで接続に失敗しました',
+                    deviceNotConnected: 'デバイスが接続されていません',
+                    invalidKeystrokeCount: 'キーストロークは1-6個である必要があります',
+                    invalidLedMode: '無効なLEDモードです (0-2)'
+                }
+            }
+        };
+
+        const app = createApp({
+            data() {
+                return {
+                    configurator: null,
+                    isConnected: false,
+                    reportId: 0,
+                    selectedLayer: 1,
+                    selectedKey: null,
+                    configType: 'key',
+                    isRecording: false,
+                    recordedKeys: [],
+                    selectedMedia: '',
+                    selectedMouse: 'left',
+                    mouseModifiers: { ctrl: false, shift: false, alt: false },
+                    keyDefinitions: [
+                        { num: 1 },
+                        { num: 2 },
+                        { num: 3 },
+                        { num: 13 },
+                        { num: 14 },
+                        { num: 15 }
+                    ],
+                    logEntries: [],
+                    hasWebHID: 'hid' in navigator,
+                    MEDIA_CODES
+                };
+            },
+            computed: {
+                statusText() {
+                    if (!this.hasWebHID) {
+                        return this.$t('status.notSupported');
+                    }
+                    return this.isConnected ? 
+                        this.$t('status.connected', { reportId: this.reportId }) : 
+                        this.$t('status.disconnected');
+                },
+                hasModifierWarning() {
+                    // 2個目以降のキーストロークに修飾キーが含まれているかチェック
+                    if (this.recordedKeys.length <= 1) return false;
+                    
+                    for (let i = 1; i < this.recordedKeys.length; i++) {
+                        if (this.recordedKeys[i].modifierValue > 0) {
+                            return true;
+                        }
+                    }
+                    return false;
+                }
+            },
+            created() {
+                this.configurator = new KeyConfigurator();
+                
+                if (!this.hasWebHID) {
+                    this.log(this.$t('log.noWebHID'), 'error');
+                }
+            },
+            methods: {
+                log(message, type = 'info') {
+                    const timestamp = new Date().toLocaleTimeString();
+                    this.logEntries.push({ timestamp, message, type });
+                    
+                    this.$nextTick(() => {
+                        const logDiv = document.querySelector('.log');
+                        if (logDiv) {
+                            logDiv.scrollTop = logDiv.scrollHeight;
+                        }
+                    });
+                },
+                async toggleConnection() {
+                    if (this.isConnected) {
+                        await this.configurator.disconnect();
+                        this.isConnected = false;
+                        this.reportId = 0;
+                        this.selectedKey = null;
+                        this.log(this.$t('log.disconnected'));
+                    } else {
+                        try {
+                            const result = await this.configurator.connect();
+                            this.isConnected = true;
+                            this.reportId = result.reportId;
+                            this.log(this.$t('log.connected', { deviceName: result.deviceName }), 'success');
+                            this.log(this.$t('log.connectionSuccess', { reportId: result.reportId }), 'success');
+                        } catch (error) {
+                            const errorMessage = this.$te(`error.${error.message}`) 
+                                ? this.$t(`error.${error.message}`)
+                                : error.message;
+                            this.log(this.$t('log.connectionError', { error: errorMessage }), 'error');
+                        }
+                    }
+                },
+                selectKey(keyNum) {
+                    this.selectedKey = keyNum;
+                    this.configType = 'key';
+                    this.recordedKeys = [];
+                    this.selectedMedia = '';
+                    this.selectedMouse = 'left';
+                    this.mouseModifiers = { ctrl: false, shift: false, alt: false };
+                },
+                getKeyName(keyNum) {
+                    if (keyNum <= 3) {
+                        return this.$t('keys.button', { num: keyNum });
+                    }
+                    switch (keyNum) {
+                        case 13: return this.$t('keys.knobLeft');
+                        case 14: return this.$t('keys.knobPress');
+                        case 15: return this.$t('keys.knobRight');
+                        default: return `Key ${keyNum}`;
+                    }
+                },
+                toggleRecording() {
+                    if (this.isRecording) {
+                        this.isRecording = false;
+                    } else {
+                        this.isRecording = true;
+                    }
+                },
+                startRecording() {
+                    this.isRecording = true;
+                },
+                stopRecording() {
+                    this.isRecording = false;
+                },
+                recordKey(event) {
+                    if (!this.isRecording) return;
+                    
+                    event.preventDefault();
+                    
+                    // 6個以上の制限チェック
+                    if (this.recordedKeys.length >= 6) {
+                        this.isRecording = false;
+                        this.log(this.$t('keyInput.maxKeysWarning', { max: 6 }), 'error');
+                        return;
+                    }
+                    
+                    const modifiers = [];
+                    if (event.ctrlKey) modifiers.push('Ctrl');
+                    if (event.shiftKey) modifiers.push('Shift');
+                    if (event.altKey) modifiers.push('Alt');
+                    if (event.metaKey) modifiers.push('Win');
+                    
+                    let keyName = event.key;
+                    
+                    // 特殊キーの変換
+                    const keyMap = {
+                        ' ': 'Space',
+                        'ArrowLeft': 'Left',
+                        'ArrowRight': 'Right',
+                        'ArrowUp': 'Up',
+                        'ArrowDown': 'Down',
+                        'Control': '',
+                        'Shift': '',
+                        'Alt': '',
+                        'Meta': ''
+                    };
+                    
+                    if (keyMap.hasOwnProperty(event.key)) {
+                        keyName = keyMap[event.key];
+                    }
+                    
+                    // 修飾キーのみの場合はスキップ
+                    if (!keyName) return;
+                    
+                    // キーコードの取得
+                    const keyCode = KEY_CODES[keyName.toUpperCase()] || KEY_CODES[keyName];
+                    
+                    if (keyCode) {
+                        this.recordedKeys.push({
+                            key: keyName,
+                            keyCode: keyCode,
+                            modifiers: modifiers,
+                            modifierValue: (event.ctrlKey ? 1 : 0) | 
+                                         (event.shiftKey ? 2 : 0) | 
+                                         (event.altKey ? 4 : 0) | 
+                                         (event.metaKey ? 8 : 0)
+                        });
+                        
+                        // 6個に達したら自動的に記録を停止
+                        if (this.recordedKeys.length >= 6) {
+                            this.isRecording = false;
+                            this.log(this.$t('keyInput.maxKeysReached', { max: 6 }), 'success');
+                        }
+                    }
+                },
+                clearRecordedKeys() {
+                    this.recordedKeys = [];
+                },
+                async applyConfig() {
+                    if (!this.selectedKey) return;
+                    
+                    try {
+                        switch (this.configType) {
+                            case 'key':
+                                if (this.recordedKeys.length === 0) {
+                                    this.log(this.$t('log.recordKey'), 'error');
+                                    return;
+                                }
+                                
+                                if (this.recordedKeys.length === 1) {
+                                    // 単一キー
+                                    const key = this.recordedKeys[0];
+                                    await this.configurator.setSingleKey(
+                                        this.selectedKey, 
+                                        this.selectedLayer,
+                                        key.modifierValue,
+                                        key.keyCode
+                                    );
+                                } else {
+                                    // マクロ（複数キー）
+                                    const keystrokes = this.recordedKeys.map(k => ({
+                                        modifier: k.modifierValue,
+                                        keycode: k.keyCode
+                                    }));
+                                    await this.configurator.setKeystroke(
+                                        this.selectedKey,
+                                        this.selectedLayer,
+                                        keystrokes
+                                    );
+                                }
+                                break;
+                                
+                            case 'media':
+                                if (!this.selectedMedia) {
+                                    this.log(this.$t('log.selectMediaKey'), 'error');
+                                    return;
+                                }
+                                const [code1, code2] = MEDIA_CODES[this.selectedMedia];
+                                await this.configurator.setMediaKey(
+                                    this.selectedKey,
+                                    this.selectedLayer,
+                                    code1, code2
+                                );
+                                break;
+                                
+                            case 'mouse':
+                                let button = 0;
+                                let wheel = 0;
+                                if (this.selectedMouse.includes('wheel')) {
+                                    wheel = this.selectedMouse === 'wheel-up' ? 
+                                        MOUSE_WHEEL.up : MOUSE_WHEEL.down;
+                                } else {
+                                    button = MOUSE_BUTTONS[this.selectedMouse];
+                                }
+                                const modValue = (this.mouseModifiers.ctrl ? 1 : 0) |
+                                               (this.mouseModifiers.shift ? 2 : 0) |
+                                               (this.mouseModifiers.alt ? 4 : 0);
+                                await this.configurator.setMouseKey(
+                                    this.selectedKey,
+                                    this.selectedLayer,
+                                    button, wheel, modValue
+                                );
+                                break;
+                        }
+                        
+                        await this.configurator.writeFlash();
+                        this.log(this.$t('log.keyUpdated', { keyName: this.getKeyName(this.selectedKey) }), 'success');
+                        
+                    } catch (error) {
+                        const errorMessage = this.$te(`error.${error.message}`) 
+                            ? this.$t(`error.${error.message}`)
+                            : error.message;
+                        this.log(this.$t('log.configError', { error: errorMessage }), 'error');
+                    }
+                },
+                async setLED(mode) {
+                    try {
+                        await this.configurator.setLED(mode);
+                        const modeNames = {
+                            0: this.$t('led.off'),
+                            1: this.$t('led.pattern1'),
+                            2: this.$t('led.pattern2')
+                        };
+                        this.log(this.$t('log.ledChanged', { mode: modeNames[mode] }), 'success');
+                    } catch (error) {
+                        const errorMessage = this.$te(`error.${error.message}`) 
+                            ? this.$t(`error.${error.message}`)
+                            : error.message;
+                        this.log(this.$t('log.ledError', { error: errorMessage }), 'error');
+                    }
+                },
+                changeLanguage(lang) {
+                    this.$i18n.locale = lang;
+                    localStorage.setItem('language', lang);
+                }
+            }
+        });
+
+        // i18n インスタンスの作成
+        const i18n = createI18n({
+            locale: localStorage.getItem('language') || navigator.language.split('-')[0] || 'ja',
+            fallbackLocale: 'en',
+            messages,
+            legacy: false,
+            globalInjection: true
+        });
+
+        app.use(i18n);
+        app.mount('#app');
+    </script>
+</body>
+</html>
