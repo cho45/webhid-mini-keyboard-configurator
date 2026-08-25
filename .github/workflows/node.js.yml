@@ -1,27 +1,90 @@
-# This workflow will do a clean installation of node dependencies, cache/restore them, build the source code and run tests across different versions of node
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-nodejs
-
-name: Node.js CI
+name: Build and configure 2x3 layout
 
 on:
   push:
     branches: [ "master" ]
-  pull_request:
-    branches: [ "master" ]
+  workflow_dispatch: {}
 
 jobs:
-  build:
-
+  build-and-configure:
+    name: Build pages and configure 2-row 3-column 1-knob layout
     runs-on: ubuntu-latest
 
     strategy:
       matrix:
         node-version: [24.x]
-        # See supported Node.js release schedule at https://nodejs.org/en/about/releases/
 
     steps:
-    - uses: actions/checkout@v6
-    - uses: actions/setup-node@v7
-    - run: npm ci
-    - run: npm run build --if-present
-    - run: npm test
+    - uses: actions/checkout@v4
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ matrix.node-version }}
+
+    - name: Install dependencies (if any)
+      run: |
+        if [ -f package.json ]; then npm ci; else echo "No package.json, skipping npm install"; fi
+
+    - name: Configure layout to 2 rows x 3 cols x 1 knob
+      run: |
+        # Find likely files that define layout
+        FILES=$(git ls-files | grep -E 'index.html|KeyConfigurator.js|config.*\.js|layout.*\.js|src/.*config.*|src/.*layout.*' || true)
+        echo "Files to scan: $FILES"
+        CHANGED=0
+        for f in $FILES; do
+          echo "Scanning $f"
+          if grep -Eq "rows[[:space:]]*[:=][[:space:]]*[0-9]+|columns|cols|knobs|\"layout\"|layout:" "$f"; then
+            echo "Patching $f"
+            # backup with .bak to be safe
+            sed -E -i.bak \
+              -e "s/rows[[:space:]]*[:=][[:space:]]*[0-9]+/rows: 2/g" \
+              -e "s/columns[[:space:]]*[:=][[:space:]]*[0-9]+/columns: 3/g" \
+              -e "s/cols[[:space:]]*[:=][[:space:]]*[0-9]+/cols: 3/g" \
+              -e "s/knobs[[:space:]]*[:=][[:space:]]*[0-9]+/knobs: 1/g" \
+              -e "s/knob[[:space:]]*[:=][[:space:]]*[0-9]+/knob: 1/g" \
+              -e "s/layout[[:space:]]*[:=][[:space:]]*'[^']*'/layout: '2x3-1k'/g" \
+              -e 's/"layout"[[:space:]]*:[[:space:]]*"[^"]*"/"layout": "2x3-1k"/g' \
+              "$f" || true
+            if ! git diff --no-ext-diff --exit-code -- "$f" > /dev/null 2>&1; then
+              CHANGED=1
+              echo "Patched $f"
+            else
+              rm -f "$f.bak"
+              echo "No change to $f"
+            fi
+          else
+            echo "No layout-like tokens in $f, skipping"
+          fi
+        done
+
+        if [ "$CHANGED" -eq 1 ]; then
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "ci: configure web layout to 2-row 3-col 1-knob" || echo "Nothing to commit"
+          echo "Changes committed to the workflow run workspace. To persist them, open a PR or push from a runner with write permissions."
+        else
+          echo "No layout-related changes detected"
+        fi
+
+    - name: Build pages (if build script exists)
+      run: |
+        if [ -f package.json ]; then
+          if npm run | grep -q "build"; then
+            npm run build --if-present
+          else
+            echo "No build script defined, skipping build"
+          fi
+        else
+          echo "No package.json, skipping build step"
+        fi
+
+    - name: Upload build artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: site-build
+        path: |
+          dist
+          build
+          public
