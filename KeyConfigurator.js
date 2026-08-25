@@ -19,7 +19,7 @@ export class KeyConfigurator {
         await this.device.open();
 
         // ReportID試行
-        const reportIds = [3, 0, 2];
+        const reportIds = [3, 1, 2];
         for (const reportId of reportIds) {
             try {
                 await this.sendCommand(reportId, [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
